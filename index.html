@@ -1,0 +1,599 @@
+先生、ご確認ありがとうございます！
+教室の後ろの席の子どもたちにもバッチリ見えるよう、「じゅぎょうモード」の時計と答えのサイズを、**画面からはみ出さないギリギリの限界サイズまで極大化**するように調整しました。（れんしゅうモードのレイアウトはそのままにしています）
+
+以下のコードをコピーして、HTMLファイルとして保存し直してご活用ください！
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>とけい アプリ</title>
+<style>
+  /* 共通設定・UDフォントと極大文字 */
+  :root {
+    --primary-blue: #0056b3; 
+    --primary-red: #d90429;  
+    --bg-color: #f8f9fa;
+    --text-color: #333333;
+  }
+  * { box-sizing: border-box; touch-action: manipulation; }
+  body {
+    margin: 0; padding: 0;
+    font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    font-weight: bold;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    width: 100vw; height: 100vh;
+    overflow: hidden; /* スクロールレスの徹底 */
+    display: flex; flex-direction: column;
+    user-select: none; 
+  }
+  
+  /* ボタン類 */
+  button {
+    font-family: inherit; font-weight: bold;
+    font-size: 3vmin; padding: 1.5vh 2vw; margin: 0.5vh;
+    border: none; border-radius: 12px;
+    cursor: pointer; background-color: #e0e0e0;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    transition: transform 0.1s;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  button.primary { background-color: #4CAF50; color: white; }
+  button.blue { background-color: var(--primary-blue); color: white; }
+  button.red { background-color: var(--primary-red); color: white; }
+
+  /* 画面レイアウト */
+  .screen {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; height: 100%; position: relative; padding: 2vh 2vw;
+  }
+  .screen.active { display: flex; }
+
+  /* ヘッダー */
+  .header {
+    position: absolute; top: 1vh; right: 1vw; z-index: 100;
+    display: flex; gap: 1vw; align-items: center;
+    width: 98vw; justify-content: flex-end;
+  }
+  .header-left { margin-right: auto; }
+  .icon-btn { font-size: 4vmin; background: none; box-shadow: none; padding: 0; margin: 0; cursor: pointer; }
+  .text-btn { font-size: 3vmin; padding: 0.5vh 1.5vw; background-color: #fff; border: 2px solid #ccc; border-radius: 8px; }
+
+  /* 問題文 */
+  .question-text {
+    font-size: 4vmin; margin-bottom: 1vh; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 1vw;
+    height: 6vh;
+  }
+
+  /* 時計コンテナ（れんしゅうモード用） */
+  .clock-container {
+    width: 45vmin; height: 45vmin; max-height: 45vh; max-width: 45vh;
+    position: relative; transition: all 0.3s ease;
+  }
+  svg { width: 100%; height: 100%; }
+  
+  /* =========================================================
+     先生用 (じゅぎょうモード) の特別スタイル（ここで極大化！）
+  ========================================================= */
+  .teacher-mode { justify-content: flex-start; padding-top: 8vh; }
+  .teacher-mode .question-text { display: none; }
+  
+  /* 時計を画面限界まで大きくする設定 */
+  .teacher-mode .clock-container { 
+    width: 90vmin; height: 90vmin; 
+    max-height: 75vh; max-width: 90vw; 
+    margin-top: 0; margin-bottom: auto; 
+  }
+  
+  /* 答えの文字も限界まで大きく */
+  #teacherAnswer {
+    display: none; width: 100%; height: 12vh;
+    align-items: center; justify-content: center;
+    font-size: 12vmin; /* 元の8vminから12vminに巨大化 */
+    color: var(--primary-red); font-weight: bold;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.1); margin-bottom: 2vh;
+  }
+  .teacher-mode #teacherAnswer { display: flex; }
+  /* ========================================================= */
+  
+  /* 時計の要素 */
+  .clock-face { fill: white; stroke: #333; stroke-width: 2; }
+  .clock-num { font-size: 20px; text-anchor: middle; dominant-baseline: central; fill: #333; }
+  .clock-subnum { font-size: 12px; text-anchor: middle; dominant-baseline: central; fill: var(--primary-red); opacity: 0; }
+  .show-subnum .clock-subnum { opacity: 1; }
+  .hand-hour { stroke: var(--primary-blue); stroke-width: 8; stroke-linecap: round; transition: transform 0.1s; }
+  .hand-minute { stroke: var(--primary-red); stroke-width: 5; stroke-linecap: round; transition: transform 0.1s; }
+  .hand-center { fill: #333; }
+  .hour-room { fill: var(--primary-blue); opacity: 0; }
+  .show-room .hour-room { opacity: 0.2; }
+
+  /* 針合わせ時のドラッグスタイル */
+  .interactive-clock { cursor: grab; touch-action: none; }
+  .interactive-clock:active { cursor: grabbing; }
+
+  /* 操作パネル */
+  .controls, .choices {
+    display: flex; gap: 1.5vw; margin-top: 1vh; flex-wrap: wrap; justify-content: center; width: 95%; max-width: 800px;
+  }
+  .choice-btn { font-size: 4vmin; padding: 1.5vh 3vw; background-color: white; border: 4px solid #ccc; width: 45%; }
+  .level-btn { font-size: 4vmin; padding: 2vh 3vw; width: 100%; text-align: left; }
+  
+  /* テンキー入力 (デジタル) */
+  .numpad {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1vw; width: 90vw; max-width: 300px; margin-top: 1vh;
+  }
+  .numpad button { font-size: 4.5vmin; padding: 1vh 0; margin: 0; }
+  .digi-input {
+    display: inline-block; width: 12vmin; text-align: center;
+    border-bottom: 4px solid #ccc; cursor: pointer;
+    background: #eee; border-radius: 8px 8px 0 0; padding: 0.5vh 0;
+  }
+  .digi-input.active { border-bottom: 4px solid var(--primary-red); background: #ffebee; color: var(--primary-red); }
+
+  /* 結果表示 */
+  .result-text { font-size: 6vmin; margin-bottom: 3vh; }
+
+  h1, h2 { margin: 1vh 0; font-size: 6vmin; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <button id="btnHome" class="icon-btn text-btn" onclick="confirmGoHome()">🏠 もどる</button>
+  </div>
+  <button id="btnRead" class="icon-btn" title="よみあげ">🔊</button>
+  <button id="btnHint" class="icon-btn" title="ヒント">💡</button>
+  <button id="btnFullscreen" class="icon-btn" title="ぜんがめん">⛶</button>
+</div>
+
+<!-- モード選択 -->
+<div id="screen-mode" class="screen active">
+  <h1>とけい アプリ</h1>
+  <button class="primary" style="font-size: 5vmin; padding: 3vh 5vw;" onclick="startMode('teacher')">せんせい よう<br>(じゅぎょうモード)</button>
+  <button class="primary" style="font-size: 5vmin; padding: 3vh 5vw; margin-top: 2vh;" onclick="startMode('student')">じぶん がくしゅう<br>(れんしゅうモード)</button>
+</div>
+
+<!-- 先生用 レベル・問題数 -->
+<div id="screen-teacher-level" class="screen">
+  <h2>どの レベルを だしますか？</h2>
+  <div class="controls" style="flex-direction: column; align-items: center;">
+    <button class="level-btn" onclick="selectTeacherLevel(1)">① なんじ (5じ・6じ など)</button>
+    <button class="level-btn" onclick="selectTeacherLevel(2)">② なんじはん (5じはん など)</button>
+    <button class="level-btn" onclick="selectTeacherLevel(3)">③ ①と②のミックス</button>
+    <button class="level-btn" onclick="selectTeacherLevel(4)">④ なんじなんぷん (5ふん ずつ)</button>
+    <button class="level-btn" onclick="selectTeacherLevel(5)">⑤ なんじなんぷん (1ぷん ずつ)</button>
+  </div>
+</div>
+<div id="screen-teacher-setup" class="screen">
+  <h2>もんだいすうを えらんでください</h2>
+  <div class="controls" style="max-width: 80vw;">
+    <button onclick="startTeacher(5)">5 もん</button>
+    <button onclick="startTeacher(10)">10 もん</button>
+    <button onclick="startTeacher(15)">15 もん</button>
+    <button onclick="startTeacher(20)">20 もん</button>
+    <button onclick="startTeacher(30)">30 もん</button>
+    <button onclick="startTeacher(35)">35 もん</button>
+  </div>
+</div>
+
+<!-- 児童用 レベル・問題数 -->
+<div id="screen-student-level" class="screen">
+  <h2>どの レベルを やる？</h2>
+  <div class="controls" style="flex-direction: column; align-items: center;">
+    <button class="level-btn" onclick="selectStudentLevel(1)">① なんじ (5じ・6じ など)</button>
+    <button class="level-btn" onclick="selectStudentLevel(2)">② なんじはん (5じはん など)</button>
+    <button class="level-btn" onclick="selectStudentLevel(3)">③ ①と②のミックス</button>
+    <button class="level-btn" onclick="selectStudentLevel(4)">④ なんじなんぷん (5ふん ずつ)</button>
+    <button class="level-btn" onclick="selectStudentLevel(5)">⑤ なんじなんぷん (1ぷん ずつ)</button>
+  </div>
+</div>
+<div id="screen-student-setup" class="screen">
+  <h2>もんだいすうを えらんでね</h2>
+  <div class="controls" style="max-width: 80vw;">
+    <button onclick="startStudent(5)">5 もん</button>
+    <button onclick="startStudent(10)">10 もん</button>
+    <button onclick="startStudent(15)">15 もん</button>
+    <button onclick="startStudent(20)">20 もん</button>
+    <button onclick="startStudent(30)">30 もん</button>
+    <button onclick="startStudent(35)">35 もん</button>
+  </div>
+</div>
+
+<!-- メイン学習画面 -->
+<div id="screen-game" class="screen">
+  <div id="teacherAnswer"></div>
+  <div class="question-text" id="questionText">もんだい</div>
+  
+  <div class="clock-container" id="clockBox">
+    <svg viewBox="-120 -120 240 240" id="clockSVG">
+      <circle class="clock-face" r="100" />
+      <path class="hour-room" id="hourRoomPath" d="M 0 0 L 0 -100 A 100 100 0 0 1 50 -86.6 Z" />
+      <g id="clockMarks"></g>
+      <g id="clockNums"></g>
+      <g id="clockSubNums"></g>
+      <line class="hand-hour" id="handHour" x1="0" y1="0" x2="0" y2="-55" />
+      <line class="hand-minute" id="handMinute" x1="0" y1="0" x2="0" y2="-85" />
+      <circle class="hand-center" r="6" />
+    </svg>
+  </div>
+
+  <!-- 解答UI: 4択 -->
+  <div id="ui-choices" class="choices" style="display: none;"></div>
+
+  <!-- 解答UI: デジタル入力 (テンキー) -->
+  <div id="ui-digital" style="display: none; flex-direction: column; align-items: center; width: 100%; margin-top: 1vh;">
+    <div style="font-size: 5vmin; margin-bottom: 0.5vh;">
+      <span id="digiHourInput" class="digi-input active" onclick="clickDigiInput('hour')">--</span> <span style="font-size: 4vmin;">じ</span>
+      <span id="digiMinInput" class="digi-input" onclick="clickDigiInput('min')">--</span> <span style="font-size: 4vmin;">ふん</span>
+    </div>
+    <div class="numpad">
+      <button onclick="inputNum(1)">1</button><button onclick="inputNum(2)">2</button><button onclick="inputNum(3)">3</button>
+      <button onclick="inputNum(4)">4</button><button onclick="inputNum(5)">5</button><button onclick="inputNum(6)">6</button>
+      <button onclick="inputNum(7)">7</button><button onclick="inputNum(8)">8</button><button onclick="inputNum(9)">9</button>
+      <button class="red" onclick="clearNum()">けす</button><button onclick="inputNum(0)">0</button><button class="primary" onclick="checkDigital()">けってい</button>
+    </div>
+  </div>
+  
+  <!-- 解答UI: 針合わせ (指で回す ＋ 微調整ボタン) -->
+  <div id="ui-hands" style="display: none; flex-direction: column; align-items: center; margin-top: 1vh; width: 100%;">
+    <p style="font-size: 3.5vmin; color: var(--primary-red); margin: 0 0 1vh 0; font-weight: bold;">
+      👆 とけいの はりを ゆびで ぐるぐる まわしてね
+    </p>
+    <div style="display: flex; gap: 4vw; margin-bottom: 1vh; justify-content: center;">
+      <button class="red" onclick="addTime(-1)" id="btnReturn1" style="font-size: 3.5vmin; padding: 1.5vh 3vw;">◁ 1ぷん</button>
+      <button class="blue" onclick="addTime(1)" id="btnAdvance1" style="font-size: 3.5vmin; padding: 1.5vh 3vw;">1ぷん ▷</button>
+    </div>
+    <button class="primary" style="font-size: 5vmin; width: 80%; max-width: 300px; padding: 1.5vh;" onclick="checkHands()">けってい</button>
+  </div>
+
+  <div id="ui-next" style="display: none; margin-top: 2vh;">
+    <button id="btnNextStudent" class="blue" style="font-size: 4.5vmin; padding: 2vh 5vw;" onclick="studentNextAction()">つぎへ (Enter ⏎)</button>
+  </div>
+</div>
+
+<!-- 結果画面 -->
+<div id="screen-result" class="screen">
+  <h2 class="result-text" id="resultMsg">ぜんぶ おわったよ！</h2>
+  <p style="font-size: 4.5vmin;" id="resultScore"></p>
+  <div class="controls">
+    <button class="primary" onclick="copyResult()">がんばりを コピー</button>
+    <button class="blue" onclick="retryWrong()" id="btnRetry" style="display: none;">まちがえた もんだいに ちょうせん</button>
+    <button onclick="goHome()">さいしょに もどる</button>
+  </div>
+</div>
+
+<script>
+/* ==================================================
+   【先生用】問題データの配列 (h: 時, m: 分)
+   ここを書き換えることで出題内容を変更できます。
+================================================== */
+const questionData = {
+  stage1: [ {h:1, m:0}, {h:2, m:0}, {h:3, m:0}, {h:4, m:0}, {h:5, m:0}, {h:6, m:0}, {h:7, m:0}, {h:8, m:0}, {h:9, m:0}, {h:10, m:0}, {h:11, m:0}, {h:12, m:0} ], 
+  stage2: [ {h:1, m:30}, {h:2, m:30}, {h:3, m:30}, {h:4, m:30}, {h:5, m:30}, {h:6, m:30}, {h:7, m:30}, {h:8, m:30}, {h:9, m:30}, {h:10, m:30}, {h:11, m:30}, {h:12, m:30} ], 
+  stage3: [ {h:2, m:15}, {h:5, m:45}, {h:8, m:20}, {h:11, m:55}, {h:4, m:5}, {h:1, m:10}, {h:7, m:40}, {h:9, m:25} ], 
+  stage4: [ {h:3, m:12}, {h:6, m:37}, {h:9, m:58}, {h:1, m:23}, {h:12, m:49}, {h:8, m:11}, {h:5, m:4}, {h:10, m:29} ] 
+};
+
+/* グローバル変数 */
+let currentMode = ''; 
+let teacherSelectedLevel = 1; let studentSelectedLevel = 1;
+let questions = []; let currentQIndex = 0; let wrongQuestions = [];
+let comboCount = 0; let teacherState = 0; 
+let currentStudentQType = 0; let isRetrying = false; let studentState = 'question'; 
+let currentHour = 12; let currentMinute = 0; let targetTime = {h:12, m:0};
+
+/* 音声API (ネットワーク非依存) */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+  if(type === 'correct') {
+    osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime); osc.frequency.setValueAtTime(1108, audioCtx.currentTime + 0.15);
+  } else {
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(250, audioCtx.currentTime); osc.frequency.setValueAtTime(200, audioCtx.currentTime + 0.1);
+  }
+  gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+}
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const ut = new SpeechSynthesisUtterance(text); ut.lang = 'ja-JP'; ut.rate = 0.9;
+  window.speechSynthesis.speak(ut);
+}
+document.getElementById('btnRead').addEventListener('click', () => {
+  const text = currentMode === 'teacher' ? document.getElementById('teacherAnswer').innerText : document.getElementById('questionText').innerText;
+  if(text) speak(text);
+});
+document.getElementById('btnHint').addEventListener('click', () => {
+  const svg = document.getElementById('clockSVG');
+  if (!svg.classList.contains('show-subnum')) svg.classList.add('show-subnum');
+  else if (!svg.classList.contains('show-room')) svg.classList.add('show-room');
+  else svg.classList.remove('show-subnum', 'show-room');
+});
+document.getElementById('btnFullscreen').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else if (document.exitFullscreen) document.exitFullscreen();
+});
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function confirmGoHome() { if(currentMode === '' || confirm('さいしょに もどりますか？\n（いままでの きろくは きえます）')) goHome(); }
+function goHome() { currentMode = ''; document.getElementById('screen-game').classList.remove('teacher-mode'); showScreen('screen-mode'); }
+
+function initClock() {
+  const marks = document.getElementById('clockMarks'), nums = document.getElementById('clockNums'), subNums = document.getElementById('clockSubNums');
+  for(let i=0; i<60; i++) {
+    const rad = (i * 6 - 90) * Math.PI / 180;
+    const isHour = i % 5 === 0;
+    marks.innerHTML += `<line x1="${Math.cos(rad)*(isHour?85:92)}" y1="${Math.sin(rad)*(isHour?85:92)}" x2="${Math.cos(rad)*98}" y2="${Math.sin(rad)*98}" stroke="#333" stroke-width="${isHour?3:1}" />`;
+    if (isHour) {
+      nums.innerHTML += `<text class="clock-num" x="${Math.cos(rad)*70}" y="${Math.sin(rad)*70}">${i===0?12:i/5}</text>`;
+      subNums.innerHTML += `<text class="clock-subnum" x="${Math.cos(rad)*110}" y="${Math.sin(rad)*110}">${i===0?60:i}</text>`;
+    }
+  }
+}
+function updateClockHands(h, m) {
+  document.getElementById('handMinute').setAttribute('transform', `rotate(${m * 6})`);
+  document.getElementById('handHour').setAttribute('transform', `rotate(${(h % 12) * 30 + (m * 0.5)})`);
+  const sr = ((h % 12) * 30 - 90) * Math.PI / 180, er = ((h % 12) * 30 - 60) * Math.PI / 180;
+  document.getElementById('hourRoomPath').setAttribute('d', `M 0 0 L ${Math.cos(sr)*100} ${Math.sin(sr)*100} A 100 100 0 0 1 ${Math.cos(er)*100} ${Math.sin(er)*100} Z`);
+}
+function shuffle(array) { for (let i = array.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [array[i], array[j]] = [array[j], array[i]]; } return array; }
+
+/* --- 先生モード --- */
+function startMode(mode) { showScreen(mode === 'teacher' ? 'screen-teacher-level' : 'screen-student-level'); }
+function selectTeacherLevel(level) { teacherSelectedLevel = level; showScreen('screen-teacher-setup'); }
+function startTeacher(count) {
+  currentMode = 'teacher';
+  let allQs = teacherSelectedLevel === 1 ? questionData.stage1 : teacherSelectedLevel === 2 ? questionData.stage2 : teacherSelectedLevel === 3 ? [...questionData.stage1, ...questionData.stage2] : teacherSelectedLevel === 4 ? questionData.stage3 : questionData.stage4;
+  let selected = []; while(selected.length < count) selected = selected.concat(shuffle([...allQs]));
+  questions = selected.slice(0, count); currentQIndex = 0; teacherState = 0;
+  document.getElementById('screen-game').classList.add('teacher-mode'); showScreen('screen-game');
+  document.getElementById('ui-choices').style.display = 'none'; document.getElementById('ui-digital').style.display = 'none'; document.getElementById('ui-hands').style.display = 'none'; document.getElementById('ui-next').style.display = 'none';
+  renderTeacherSlide();
+}
+function renderTeacherSlide() {
+  document.getElementById('clockSVG').classList.remove('show-room', 'show-subnum');
+  const q = questions[currentQIndex]; updateClockHands(q.h, q.m);
+  const ansElem = document.getElementById('teacherAnswer');
+  ansElem.innerText = teacherState === 0 ? "" : `${q.h}じ${q.m === 0 ? '' : (q.m === 30 ? " はん" : ( [1,3,4,6,8,0].includes(q.m%10) ? ` ${q.m}ぷん` : ` ${q.m}ふん`))}`;
+}
+function teacherNext() {
+  if(currentMode !== 'teacher') return;
+  if(teacherState === 0) teacherState = 1; else { if(currentQIndex < questions.length - 1) { currentQIndex++; teacherState = 0; } else { endGame(); return; } }
+  renderTeacherSlide();
+}
+function teacherPrev() {
+  if(currentMode !== 'teacher') return;
+  if(teacherState === 1) teacherState = 0; else { if(currentQIndex > 0) { currentQIndex--; teacherState = 1; } }
+  renderTeacherSlide();
+}
+document.getElementById('screen-game').addEventListener('click', (e) => { if(currentMode === 'teacher' && !e.target.closest('button')) teacherNext(); });
+window.addEventListener('contextmenu', (e) => { if (currentMode === 'teacher') { e.preventDefault(); teacherPrev(); } });
+
+/* --- れんしゅうモード --- */
+function selectStudentLevel(level) { studentSelectedLevel = level; showScreen('screen-student-setup'); }
+function startStudent(count) {
+  currentMode = 'student';
+  let allQs = studentSelectedLevel === 1 ? questionData.stage1 : studentSelectedLevel === 2 ? questionData.stage2 : studentSelectedLevel === 3 ? [...questionData.stage1, ...questionData.stage2] : studentSelectedLevel === 4 ? questionData.stage3 : questionData.stage4;
+  let selected = []; while(selected.length < count) selected = selected.concat(shuffle([...allQs]));
+  questions = selected.slice(0, count); currentQIndex = 0; wrongQuestions = []; comboCount = 0; isRetrying = false;
+  document.getElementById('screen-game').classList.remove('teacher-mode'); showScreen('screen-game'); nextStudentQuestion();
+}
+
+function nextStudentQuestion() {
+  if (currentQIndex >= questions.length) { endGame(); return; }
+  isRetrying = false; targetTime = questions[currentQIndex]; studentState = 'question';
+  document.getElementById('clockSVG').classList.remove('show-room', 'show-subnum');
+  currentStudentQType = Math.floor(Math.random() * 3);
+  restoreStudentUI();
+}
+
+function restoreStudentUI() {
+  studentState = 'question';
+  document.getElementById('ui-next').style.display = 'none'; document.getElementById('ui-choices').style.display = 'none'; document.getElementById('ui-digital').style.display = 'none'; document.getElementById('ui-hands').style.display = 'none';
+  
+  const cBox = document.getElementById('clockBox');
+
+  // ドラック操作の可否を切り替え
+  if(currentStudentQType === 2) {
+    cBox.classList.add('interactive-clock');
+  } else {
+    cBox.classList.remove('interactive-clock');
+  }
+
+  if (currentStudentQType === 0) {
+    document.getElementById('questionText').innerText = isRetrying ? 'やりなおし！ いま なんじ？' : 'いま なんじ？';
+    updateClockHands(targetTime.h, targetTime.m);
+    if (!isRetrying) setupChoices(targetTime);
+    document.getElementById('ui-choices').style.display = 'flex';
+  } else if (currentStudentQType === 1) {
+    document.getElementById('questionText').innerText = isRetrying ? 'やりなおし！ とけいを よんで あわせよう' : 'とけいを よんで あわせよう';
+    updateClockHands(targetTime.h, targetTime.m);
+    document.getElementById('ui-digital').style.display = 'flex';
+    if (!isRetrying) { clearNum(); clickDigiInput('hour'); }
+  } else {
+    let mStr = targetTime.m === 0 ? '' : (targetTime.m === 30 && studentSelectedLevel <= 3 ? 'はん' : targetTime.m + 'ふん');
+    document.getElementById('questionText').innerText = isRetrying ? `やりなおし！ ${targetTime.h}じ ${mStr} に あわせよう` : `${targetTime.h}じ ${mStr} に あわせよう`;
+    if (!isRetrying) { currentHour = 12; currentMinute = 0; }
+    updateClockHands(currentHour, currentMinute);
+    const disp = studentSelectedLevel >= 4 ? 'block' : 'none';
+    document.getElementById('btnAdvance1').style.display = disp; document.getElementById('btnReturn1').style.display = disp;
+    document.getElementById('ui-hands').style.display = 'flex';
+  }
+}
+
+/* 解答UI: 4択作成 */
+function setupChoices(ans) {
+  const container = document.getElementById('ui-choices'); container.innerHTML = '';
+  let opts = [ans];
+  let h1 = ans.m >= 30 ? (ans.h % 12) + 1 : (ans.h - 1); if(h1===0) h1=12; if(h1===13) h1=1; opts.push({h: h1, m: ans.m});
+  let h2 = Math.floor(ans.m / 5) || 12; let m2 = (ans.h % 12) * 5; 
+  if (h2 === ans.h && m2 === ans.m) m2 = (ans.m + 15) % 60;
+  opts.push({h: h2, m: m2});
+  let m3 = ans.m % 5 === 0 ? (ans.m / 5) : (ans.m + 5) % 60;
+  if (m3 === ans.m) m3 = (ans.m + 15) % 60;
+  opts.push({h: ans.h, m: m3});
+
+  let uniqueOpts = [];
+  opts.forEach(o => { if(!uniqueOpts.find(u => u.h === o.h && u.m === o.m)) uniqueOpts.push(o); });
+  while(uniqueOpts.length < 4) {
+      let dh = Math.floor(Math.random()*12)+1, dm = Math.floor(Math.random()*12)*5;
+      if(!uniqueOpts.find(u => u.h === dh && u.m === dm)) uniqueOpts.push({h:dh, m:dm});
+  }
+  
+  shuffle(uniqueOpts.slice(0,4)).forEach(o => {
+    const btn = document.createElement('button'); btn.className = 'choice-btn';
+    btn.innerText = `${o.h}じ` + (o.m !== 0 ? (o.m === 30 && studentSelectedLevel <= 3 ? 'はん' : ` ${o.m}ふん`) : '');
+    btn.onclick = () => checkAnswer(o.h === ans.h && o.m === ans.m);
+    container.appendChild(btn);
+  });
+}
+
+/* 解答UI: テンキー入力 */
+let activeDigiTarget = 'hour'; let digiHourVal = ""; let digiMinVal = "";
+function clickDigiInput(target) {
+    activeDigiTarget = target;
+    document.getElementById('digiHourInput').classList.toggle('active', target === 'hour');
+    document.getElementById('digiMinInput').classList.toggle('active', target === 'min');
+}
+function inputNum(num) {
+    if(activeDigiTarget === 'hour') {
+        if(digiHourVal.length >= 2) digiHourVal = "";
+        digiHourVal += num; if(parseInt(digiHourVal) > 12) digiHourVal = num.toString();
+        document.getElementById('digiHourInput').innerText = digiHourVal;
+        if(digiHourVal.length === 2 || (digiHourVal !== "1" && digiHourVal.length === 1)) clickDigiInput('min'); 
+    } else {
+        if(digiMinVal.length >= 2) digiMinVal = "";
+        digiMinVal += num; if(parseInt(digiMinVal) > 59) digiMinVal = num.toString();
+        document.getElementById('digiMinInput').innerText = digiMinVal;
+    }
+}
+function clearNum() {
+    if(activeDigiTarget === 'hour') { digiHourVal = ""; document.getElementById('digiHourInput').innerText = "--"; } 
+    else { digiMinVal = ""; document.getElementById('digiMinInput').innerText = "--"; }
+}
+function checkDigital() {
+    let h = parseInt(document.getElementById('digiHourInput').innerText) || 0;
+    let m = parseInt(document.getElementById('digiMinInput').innerText) || 0;
+    checkAnswer(h === targetTime.h && m === targetTime.m);
+}
+
+/* 解答UI: 針合わせ (指でぐるぐる操作) */
+let isDragging = false;
+let lastAngle = 0;
+const svgElem = document.getElementById('clockSVG');
+const clockBox = document.getElementById('clockBox');
+
+function getAngle(e) {
+  const rect = clockBox.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const clientX = e.clientX ?? (e.touches ? e.touches[0].clientX : 0);
+  const clientY = e.clientY ?? (e.touches ? e.touches[0].clientY : 0);
+  const dx = clientX - cx;
+  const dy = clientY - cy;
+  let theta = Math.atan2(dy, dx) * 180 / Math.PI;
+  theta += 90; 
+  if (theta < 0) theta += 360;
+  return theta;
+}
+
+svgElem.addEventListener('pointerdown', (e) => {
+  if (currentMode !== 'student' || currentStudentQType !== 2 || studentState !== 'question') return;
+  isDragging = true;
+  lastAngle = getAngle(e);
+  e.preventDefault();
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  e.preventDefault();
+  let currentAngle = getAngle(e);
+  let diff = currentAngle - lastAngle;
+  
+  if (diff < -180) diff += 360;
+  if (diff > 180) diff -= 360;
+  
+  if (Math.abs(diff) >= 6) { 
+    let addMins = Math.round(diff / 6);
+    addTime(addMins);
+    lastAngle += addMins * 6;
+    if (lastAngle >= 360) lastAngle -= 360;
+    if (lastAngle < 0) lastAngle += 360;
+  }
+});
+
+window.addEventListener('pointerup', () => { isDragging = false; });
+window.addEventListener('pointercancel', () => { isDragging = false; });
+clockBox.addEventListener('touchmove', (e) => { if (isDragging) e.preventDefault(); }, { passive: false });
+
+function addTime(min) {
+  let totalMin = currentHour * 60 + currentMinute + min;
+  if (totalMin < 60) totalMin += 12 * 60; if (totalMin >= 13 * 60) totalMin -= 12 * 60;
+  currentHour = Math.floor(totalMin / 60); currentMinute = totalMin % 60;
+  if (currentHour === 0) currentHour = 12;
+  updateClockHands(currentHour, currentMinute);
+}
+function checkHands() { checkAnswer(currentHour === targetTime.h && currentMinute === targetTime.m); }
+
+/* 解答判定とフロー制御 */
+function checkAnswer(isCorrect) {
+  if (studentState !== 'question') return;
+  document.getElementById('ui-choices').style.display = 'none'; document.getElementById('ui-digital').style.display = 'none'; document.getElementById('ui-hands').style.display = 'none'; document.getElementById('ui-next').style.display = 'block';
+  clockBox.classList.remove('interactive-clock');
+  
+  if (isCorrect) {
+    playSound('correct'); comboCount++;
+    document.getElementById('questionText').innerText = 'せいかい！ 🎉' + (comboCount > 1 ? ` ${comboCount}コンボ！` : '');
+    document.getElementById('btnNextStudent').innerText = 'つぎへ (Enter ⏎)'; studentState = 'correct_wait';
+  } else {
+    playSound('wrong'); comboCount = 0; if(!wrongQuestions.includes(targetTime)) wrongQuestions.push(targetTime);
+    document.getElementById('questionText').innerText = 'ざんねん！ もういちど かんがえよう。';
+    document.getElementById('clockSVG').classList.add('show-room');
+    document.getElementById('btnNextStudent').innerText = 'やりなおし (Enter ⏎)'; studentState = 'wrong_wait';
+  }
+}
+
+function studentNextAction() {
+  if (studentState === 'correct_wait') { currentQIndex++; nextStudentQuestion(); } 
+  else if (studentState === 'wrong_wait') { isRetrying = true; restoreStudentUI(); }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (currentMode === 'teacher') {
+      if (e.key === 'Enter' || e.key === 'ArrowRight' || e.key === ' ') teacherNext(); else if (e.key === 'ArrowLeft') teacherPrev();
+  } else if (currentMode === 'student') {
+      if (e.key === 'Enter' || e.key === 'ArrowRight' || e.key === ' ') {
+          if (studentState === 'correct_wait' || studentState === 'wrong_wait') studentNextAction();
+          else if (studentState === 'question') { if (currentStudentQType === 1) checkDigital(); else if (currentStudentQType === 2) checkHands(); }
+      }
+  }
+});
+
+/* 結果画面 */
+function endGame() {
+  showScreen('screen-result');
+  document.getElementById('resultScore').innerText = currentMode === 'teacher' ? '' : `まちがえた もんだい： ${wrongQuestions.length}もん`;
+  document.getElementById('btnRetry').style.display = wrongQuestions.length > 0 ? 'inline-block' : 'none';
+}
+function retryWrong() { questions = [...wrongQuestions]; wrongQuestions = []; currentQIndex = 0; showScreen('screen-game'); nextStudentQuestion(); }
+function copyResult() {
+  navigator.clipboard.writeText(`きょうの がんばり\nレベル: ${studentSelectedLevel}\nまちがい: ${wrongQuestions.length}もん`).then(() => alert('コピーしました！ ノートに はりつけよう。'));
+}
+
+initClock();
+</script>
+</body>
+</html>
+
+```
